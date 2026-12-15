@@ -1,0 +1,62 @@
+# Source: https://raw.githubusercontent.com/mickeu/Egern/main/%E5%AE%9E%E6%97%B6%E6%B2%B9%E4%BB%B7.js
+# Author: mickeu | License: 未声明许可证
+# Egern adaptation: ErrBin
+# Glass fork: 透明版（WIDGET_STYLE 开关，glass 默认透明 / classic 原版）
+name: 📌 全国油价小组件 · 可选油品+调价柱状图
+scriptings:
+- generic:
+    name: shishiyoujia-glass
+    script_url: https://raw.githubusercontent.com/put214/egern-modules/main/shishiyoujia-glass-v2.js?v=20261215
+widgets:
+- name: 全国油价
+  script_name: shishiyoujia-glass
+env_schema:
+  DATA_SOURCE:
+    name: "数据源"
+    description: "中石化官方含涨跌幅和走势图（默认）/ 汽油价格网仅价格 / 今日油价聚合网仅价格；下轮调价日与预测始终取汽油价格网"
+    default_value: "中石化官方"
+    options: ["中石化官方", "汽油价格网", "今日油价聚合网"]
+  WIDGET_STYLE:
+    name: "小组件样式"
+    description: "glass 透明（默认）/ classic 原版"
+    default_value: "glass"
+    options: ["glass", "classic"]
+  PROVINCE:
+    name: "省份"
+    description: "填省份名称（如 湖南、湖北）或编码（如 43、42），默认湖南"
+    default_value: "湖南"
+  CITY:
+    name: "城市"
+    description: "城市或地区名称，默认长沙"
+    default_value: "长沙"
+  AREA_INDEX:
+    name: "区域索引（选填）"
+    description: "多区域特殊索引（数字），留空自动匹配"
+    default_value: ""
+  SHOW_92:
+    name: "显示 92号"
+    description: "1=显示（默认），0=隐藏"
+    default_value: "1"
+    options: ["1", "0"]
+  SHOW_95:
+    name: "显示 95号"
+    description: "1=显示（默认），0=隐藏"
+    default_value: "1"
+    options: ["1", "0"]
+  SHOW_98:
+    name: "显示 98号"
+    description: "1=显示（默认），0=隐藏"
+    default_value: "1"
+    options: ["1", "0"]
+  SHOW_DIESEL:
+    name: "显示柴油"
+    description: "1=显示（默认），0=隐藏"
+    default_value: "1"
+    options: ["1", "0"]
+  OFFSET_SCALE:
+    name: "涨跌幅系数（选填）"
+    description: "涨跌幅系数缩放，默认 1"
+    default_value: "1"
+author: 'mickeu · Egern adaptation: ErrBin'
+description: 实时油价：按省份显示 92#/95#/98# 与 0# 柴油价格、较上次调整的涨跌幅；大号含历史走势图，调价前 3 天显示下轮调价预测。
+icon: https://raw.githubusercontent.com/Aswoth/Egern--Widget/main/icon/Gas-Icon.png
