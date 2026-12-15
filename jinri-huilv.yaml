@@ -1,0 +1,14 @@
+# Source: https://raw.githubusercontent.com/jadkg/egern/main/%E5%A4%9A%E5%9B%BD%E6%B1%87%E7%8E%87.js
+# Author: jadkg | License: 未声明许可证
+# Egern adaptation: Egern Hub
+name: 今日汇率
+scriptings:
+- generic:
+    name: duoguohuilv
+    script_url: https://raw.githubusercontent.com/jadkg/egern/main/%E5%A4%9A%E5%9B%BD%E6%B1%87%E7%8E%87.js
+widgets:
+- name: duoguohuilv
+  script_name: duoguohuilv
+author: 'jadkg · Egern adaptation: Egern Hub'
+description: 配置 1 个小组件，通过通用脚本生成界面。
+icon: https://egern.pages.dev/assets/icons/jadkg/egern/duoguohuilv.webp
