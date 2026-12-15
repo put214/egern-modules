@@ -41,21 +41,22 @@ function parseUserInfo(raw) {
     const value = Number(part.slice(index + 1).trim());
     if (Number.isFinite(value)) values[key] = value;
   });
-
-  if (!Number.isFinite(values.upload) || !Number.isFinite(values.download) || !Number.isFinite(values.total)) {
-    return null;
-  }
-
-  const upload = Math.max(0, values.upload);
-  const download = Math.max(0, values.download);
-  const total = Math.max(0, values.total);
-  const used = upload + download;
+  const pick = (...keys) => { for (const k of keys) if (Number.isFinite(values[k])) return Math.max(0, values[k]); return null; };
+  let upload = pick('upload', 'up', 'uploaded');
+  let download = pick('download', 'down', 'downloaded');
+  let total = pick('total', 'plan', 'quota');
+  let used = pick('used', 'usage');
+  let remaining = pick('remaining', 'remain', 'left', 'balance');
+  if (upload == null && download == null && total == null && used == null && remaining == null) return null;
+  if (used == null && (upload != null || download != null)) used = (upload || 0) + (download || 0);
+  if (total == null && used != null && remaining != null) total = used + remaining;
+  if (remaining == null && total != null && used != null) remaining = Math.max(0, total - used);
+  if (used == null && total != null && remaining != null) used = Math.max(0, total - remaining);
   const unlimited = total === 0;
-  const remaining = unlimited ? Infinity : Math.max(0, total - used);
-  const expireValue = Number(values.expire) || 0;
+  if (unlimited) remaining = Infinity;
+  const expireValue = Number(values.expire || values.expires || values.expiry) || 0;
   const expireAt = expireValue > 1000000000000 ? expireValue : expireValue * 1000;
-
-  return { upload, download, total, used, remaining, unlimited, expireAt };
+  return { upload, download, total, used, remaining, unlimited, expireAt, source: 'header', _explicit: { upload: upload != null, download: download != null, total: total != null, used: pick('used', 'usage') != null, remaining: pick('remaining', 'remain', 'left', 'balance') != null } };
 }
 
 function unitBytes(value, unit) {
@@ -67,44 +68,38 @@ function unitBytes(value, unit) {
 
 function parseBodyInfo(body) {
   const source = String(body || '').replace(/\\u([0-9a-fA-F]{4})/g, (_, code) => String.fromCharCode(parseInt(code, 16)));
+  const grab = re => { const m = source.match(re); return m ? unitBytes(m[1], m[2]) : null; };
   const expireMatch = source.match(/(?:有效期|到期(?:时间)?|过期(?:时间)?)[：:\s]*([12]\d{3}[-/.]\d{1,2}[-/.]\d{1,2})/i);
-  const remainingMatch = source.match(/剩余(?:流量)?[：:\s]*([0-9]+(?:\.[0-9]+)?)\s*(PB|TB|GB|MB|KB|B)/i);
-  if (!remainingMatch) return null;
-
-  const remaining = unitBytes(remainingMatch[1], remainingMatch[2]);
-  if (!Number.isFinite(remaining)) return null;
-
-  const totalMatch = source.match(/(?:总(?:流量|量)|套餐流量)[：:\s]*([0-9]+(?:\.[0-9]+)?)\s*(PB|TB|GB|MB|KB|B)/i);
-  const usedMatch = source.match(/已用(?:流量)?[：:\s]*([0-9]+(?:\.[0-9]+)?)\s*(PB|TB|GB|MB|KB|B)/i);
-  const total = totalMatch ? unitBytes(totalMatch[1], totalMatch[2]) : null;
-  const explicitUsed = usedMatch ? unitBytes(usedMatch[1], usedMatch[2]) : null;
-  const used = Number.isFinite(explicitUsed)
-    ? explicitUsed
-    : Number.isFinite(total)
-      ? Math.max(0, total - remaining)
-      : null;
-
+  let remaining = grab(/(?:剩余(?:流量)?|可用(?:流量)?|流量剩余)[：:\s]*([0-9]+(?:\.[0-9]+)?)\s*(PB|TB|GB|MB|KB|B)/i);
+  let total = grab(/(?:总(?:流量|量)|套餐流量|流量总量)[：:\s]*([0-9]+(?:\.[0-9]+)?)\s*(PB|TB|GB|MB|KB|B)/i);
+  let used = grab(/(?:已用(?:流量)?|已使用|用量)[：:\s]*([0-9]+(?:\.[0-9]+)?)\s*(PB|TB|GB|MB|KB|B)/i);
+  const upload = grab(/(?:上传(?:流量)?|上行(?:流量)?)[：:\s]*([0-9]+(?:\.[0-9]+)?)\s*(PB|TB|GB|MB|KB|B)/i);
+  const download = grab(/(?:下载(?:流量)?|下行(?:流量)?)[：:\s]*([0-9]+(?:\.[0-9]+)?)\s*(PB|TB|GB|MB|KB|B)/i);
+  if (used == null && (upload != null || download != null)) used = (upload || 0) + (download || 0);
+  if (remaining == null && total != null && used != null) remaining = Math.max(0, total - used);
+  if (total == null && remaining != null && used != null) total = remaining + used;
+  if (used == null && total != null && remaining != null) used = Math.max(0, total - remaining);
+  if (remaining == null && used == null && total == null) return null;
   let expireAt = 0;
   if (expireMatch) {
-    const normalized = expireMatch[1].replace(/[/.]/g, '-');
-    const parsed = new Date(`${normalized}T23:59:59`);
+    const parsed = new Date(`${expireMatch[1].replace(/[/.]/g, '-')}T23:59:59`);
     if (!Number.isNaN(parsed.getTime())) expireAt = parsed.getTime();
   }
-
-  return {
-    upload: null,
-    download: null,
-    total,
-    used,
-    remaining,
-    unlimited: false,
-    expireAt,
-    partial: !Number.isFinite(total),
-    source: 'body'
-  };
+  return { upload, download, total, used, remaining, unlimited: false, expireAt, partial: !Number.isFinite(total), source: 'body' };
 }
 
-
+function mergeTraffic(headerData, bodyData) {
+  if (!headerData) return bodyData;
+  if (!bodyData) return headerData;
+  const out = { ...bodyData, ...headerData };
+  for (const k of ['upload', 'download', 'total', 'used', 'remaining', 'expireAt']) {
+    if (!Number.isFinite(out[k]) && Number.isFinite(bodyData[k])) out[k] = bodyData[k];
+    else if (k !== 'expireAt' && headerData._explicit && !headerData._explicit[k] && Number.isFinite(bodyData[k])) out[k] = bodyData[k];
+  }
+  if (!Number.isFinite(out.used) && (Number.isFinite(out.upload) || Number.isFinite(out.download))) out.used = (out.upload || 0) + (out.download || 0);
+  if (!Number.isFinite(out.remaining) && Number.isFinite(out.total) && Number.isFinite(out.used)) out.remaining = Math.max(0, out.total - out.used);
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 // Node-count detection
@@ -223,7 +218,7 @@ async function fetchSubscription(ctx, url, customUA) {
       return { traffic: null, nodeCount: 0 };
     }
     return {
-      traffic: headerData || parseBodyInfo(bodyText),
+      traffic: mergeTraffic(headerData, parseBodyInfo(bodyText)),
       nodeCount: countNodes(bodyText)
     };
   };
@@ -240,7 +235,7 @@ async function fetchSubscription(ctx, url, customUA) {
       const response = await ctx.http.get(url, {
         timeout: 8000,
         redirect: 'manual',
-        headers: { 'User-Agent': userAgent }
+        headers: { 'User-Agent': userAgent, 'Cache-Control': 'no-cache', Pragma: 'no-cache' }
       });
       succeeded = true;
 
@@ -257,7 +252,7 @@ async function fetchSubscription(ctx, url, customUA) {
         const redirected = await ctx.http.get(target, {
           timeout: 8000,
           redirect: 'follow',
-          headers: { 'User-Agent': userAgent }
+          headers: { 'User-Agent': userAgent, 'Cache-Control': 'no-cache', Pragma: 'no-cache' }
         });
         const final = await extract(redirected);
         bestNodeCount = Math.max(bestNodeCount, final.nodeCount);
@@ -435,13 +430,14 @@ function pctLeft(t) {
   return Math.max(0, Math.min(1, t.remaining / t.total));
 }
 
-function fmtBytes(bytes, decimals = 1) {
+function fmtBytes(bytes, decimals = 2) {
   if (!Number.isFinite(bytes)) return '不限量';
   if (bytes <= 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
   const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
   const v = bytes / (1024 ** i);
-  return `${v.toFixed(v >= 100 ? 0 : v >= 10 ? Math.min(1, decimals) : decimals)} ${units[i]}`;
+  const d = i === 0 ? 0 : v >= 100 ? Math.min(1, decimals) : decimals;
+  return `${v.toFixed(d).replace(/\.?0+$/, '')} ${units[i]}`;
 }
 
 function splitBytes(bytes) {
@@ -765,7 +761,7 @@ function singleMedium(ctx, s) {
             type: 'stack', direction: 'column', alignItems: 'center', gap: 2, width: 96,
             children: [
               { type: 'image', src: ringsSvg([{ pct: p == null ? 1 : p, color: C.accent }], 120, 14, 0), width: 78, height: 78 },
-              T(p == null ? (t.unlimited ? '不限量' : '--') : `剩 ${Math.round(p * 100)}%`, 11, C.accent, 'semibold'),
+              T(p == null ? (t.unlimited ? '不限量' : '--') : `剩 ${(p * 100).toFixed(1)}%`, 11, C.accent, 'semibold'),
             ],
           },
           glass([
@@ -794,7 +790,7 @@ function singleLarge(ctx, s) {
         type: 'stack', direction: 'row', alignItems: 'center', gap: 14,
         children: [
           { type: 'image', src: ringsSvg([{ pct: p == null ? 1 : p, color: C.accent }], 140, 16, 0), width: 96, height: 96 },
-          { type: 'stack', direction: 'column', alignItems: 'start', gap: 2, children: [T('剩余流量', 11, C.dim, 'medium'), bigRemain(t, 34), T(p == null ? '' : `剩余 ${Math.round(p * 100)}% · 状态 ${status(s).label}`, 11, C.accent, 'semibold')] },
+          { type: 'stack', direction: 'column', alignItems: 'start', gap: 2, children: [T('剩余流量', 11, C.dim, 'medium'), bigRemain(t, 34), T(p == null ? '' : `剩余 ${(p * 100).toFixed(1)}% · 状态 ${status(s).label}`, 11, C.accent, 'semibold')] },
           { type: 'spacer' },
         ],
       },
