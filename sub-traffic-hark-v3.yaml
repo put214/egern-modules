@@ -1,5 +1,5 @@
-name: 订阅流量监控（Hark 仪表盘版·上下行合计）
-description: 最多同时显示 4 个机场/代理订阅的剩余流量、上传+下载联合流量（上下行合计）、7 天用量柱状图、用完预测、今日已用与到期时间（iOS 液态玻璃风格，基于 milull/milu jclldy 改版）
+name: 订阅流量监控（Hark 仪表盘版·双向流量）
+description: 最多同时显示 4 个机场/代理订阅的剩余流量、上传+下载联合流量（双向流量）、7 天用量柱状图、用完预测、今日已用与到期时间（iOS 液态玻璃风格，基于 milull/milu jclldy 改版）
 env_schema:
   SUB1_URL:
     name: 订阅1 链接
@@ -18,8 +18,8 @@ env_schema:
     description: 订阅只返回剩余流量时用来估算总量，留空默认 100
     default_value: ''
   SUB1_MERGE_UD:
-    name: 订阅1 上传下载合并流量
-    description: 填 1 或留空=合并显示上下行合计，填 0=上传、下载分开显示
+    name: 订阅1 双向流量
+    description: 填 1 或留空=双向流量（上传+下载都算），填 0=只算下行用量
     default_value: '1'
   SUB2_URL:
     name: 订阅2 链接
@@ -38,8 +38,8 @@ env_schema:
     description: 订阅只返回剩余流量时用来估算总量，留空默认 100
     default_value: ''
   SUB2_MERGE_UD:
-    name: 订阅2 上传下载合并流量
-    description: 填 1 或留空=合并显示上下行合计，填 0=上传、下载分开显示
+    name: 订阅2 双向流量
+    description: 填 1 或留空=双向流量（上传+下载都算），填 0=只算下行用量
     default_value: '1'
   SUB3_URL:
     name: 订阅3 链接
@@ -58,8 +58,8 @@ env_schema:
     description: 订阅只返回剩余流量时用来估算总量，留空默认 100
     default_value: ''
   SUB3_MERGE_UD:
-    name: 订阅3 上传下载合并流量
-    description: 填 1 或留空=合并显示上下行合计，填 0=上传、下载分开显示
+    name: 订阅3 双向流量
+    description: 填 1 或留空=双向流量（上传+下载都算），填 0=只算下行用量
     default_value: '1'
   SUB4_URL:
     name: 订阅4 链接
@@ -78,8 +78,8 @@ env_schema:
     description: 订阅只返回剩余流量时用来估算总量，留空默认 100
     default_value: ''
   SUB4_MERGE_UD:
-    name: 订阅4 上传下载合并流量
-    description: 填 1 或留空=合并显示上下行合计，填 0=上传、下载分开显示
+    name: 订阅4 双向流量
+    description: 填 1 或留空=双向流量（上传+下载都算），填 0=只算下行用量
     default_value: '1'
   WIDGET_TITLE:
     name: 组件标题
@@ -96,7 +96,7 @@ env_schema:
 scriptings:
 - generic:
     name: 订阅流量监控-Hark3
-    script_url: https://raw.githubusercontent.com/put214/egern-modules/main/sub-traffic-hark-v3.js
+    script_url: https://raw.githubusercontent.com/put214/egern-modules/main/sub-traffic-hark-v3.js?v=20261215-2
     timeout: 30
 widgets:
 - name: 订阅流量监控-Hark3

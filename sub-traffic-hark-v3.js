@@ -323,6 +323,13 @@ function applyPlanTotal(sub, traffic) {
   return { ...traffic, total, used: Math.max(0, total - traffic.remaining), partial: false, totalEstimated: true };
 }
 
+function applyMergeMode(sub, traffic) {
+  if (!traffic || sub.mergeUD !== false || !Number.isFinite(traffic.download)) return traffic;
+  const used = traffic.download;
+  const remaining = traffic.unlimited ? Infinity : Number.isFinite(traffic.total) ? Math.max(0, traffic.total - used) : traffic.remaining;
+  return { ...traffic, used, remaining };
+}
+
 function dayKey(d) {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 }
@@ -370,7 +377,7 @@ async function loadOne(ctx, sub) {
     // 上次有流量、这次没拿到：别用「仅节点」覆盖，走缓存并提示
     if (!fetched.traffic && prev?.traffic) throw new Error('本次机场未返回用量，显示上次数据');
     if (fetched.traffic) {
-      const result = { mode: 'live', traffic: applyPlanTotal(sub, fetched.traffic), nodeCount: fetched.nodeCount, updatedAt: Date.now() };
+      const result = { mode: 'live', traffic: applyMergeMode(sub, applyPlanTotal(sub, fetched.traffic)), nodeCount: fetched.nodeCount, updatedAt: Date.now() };
       ctx.storage?.setJSON(key, result);
       const today = todayUsed(ctx, key, result.traffic);
       return { ...sub, ...result, today, hist: readHist(ctx, key) };
@@ -385,6 +392,7 @@ async function loadOne(ctx, sub) {
     const msg = String(error?.message || error || '加载失败');
     const cached = ctx.storage?.getJSON(key);
     if (cached && (cached.traffic || cached.nodeCount)) {
+      if (cached.traffic) cached.traffic = applyMergeMode(sub, cached.traffic);
       const today = cached.traffic ? todayUsed(ctx, key, cached.traffic) : null;
       return { ...sub, ...cached, mode: 'stale', error: msg, today, hist: readHist(ctx, key) };
     }
@@ -422,8 +430,8 @@ function nextReset(resetDayStr) {
 
 function combinedUsed(t) { return t && Number.isFinite(t.used) ? t.used : null; }
 function sumCombined(list) { return list.reduce((a, s) => a + (s.traffic && Number.isFinite(s.traffic.used) ? s.traffic.used : 0), 0); }
-function udText(s) { const t = s.traffic; if (!t) return '上下行合计 --'; if (s.mergeUD !== false) return `上下行合计 ${combinedUsed(t) == null ? '--' : fmtBytes(combinedUsed(t))}`; return `↑ ${Number.isFinite(t.upload) ? fmtBytes(t.upload) : '--'} ↓ ${Number.isFinite(t.download) ? fmtBytes(t.download) : '--'}`; }
-function sumUdText(list) { if (list.every(s => s.mergeUD !== false)) return `上下行合计 ${fmtBytes(sumCombined(list))}`; const up = list.reduce((a, s) => a + (s.traffic && Number.isFinite(s.traffic.upload) ? s.traffic.upload : 0), 0); const dn = list.reduce((a, s) => a + (s.traffic && Number.isFinite(s.traffic.download) ? s.traffic.download : 0), 0); return `↑ ${fmtBytes(up)} ↓ ${fmtBytes(dn)}`; }
+function udText(s) { const t = s.traffic; if (!t) return '双向流量 --'; if (s.mergeUD !== false) return `双向流量 ${combinedUsed(t) == null ? '--' : fmtBytes(combinedUsed(t))}`; return `下行用量 ${Number.isFinite(t.download) ? fmtBytes(t.download) : '--'}`; }
+function sumUdText(list) { return `已用合计 ${fmtBytes(sumCombined(list))}`; }
 
 function pctLeft(t) {
   if (!t || t.unlimited || !Number.isFinite(t.total) || t.total <= 0) return null;
@@ -767,7 +775,7 @@ function singleMedium(ctx, s) {
           glass([
             T('剩余流量', 10, C.dim, 'medium'),
             bigRemain(t, 26),
-            { type: 'stack', direction: 'row', gap: 8, children: [s.mergeUD !== false ? kv('上下行合计', fmtBytes(t.used)) : kv('↑ 上传 / ↓ 下载', `${Number.isFinite(t.upload) ? fmtBytes(t.upload) : '--'} / ${Number.isFinite(t.download) ? fmtBytes(t.download) : '--'}`), kv('总量', t.unlimited ? '不限量' : fmtBytes(t.total)), kv('日均可用', daily == null ? '--' : fmtBytes(daily))] },
+            { type: 'stack', direction: 'row', gap: 8, children: [s.mergeUD !== false ? kv('双向流量', fmtBytes(t.used)) : kv('下行用量', Number.isFinite(t.download) ? fmtBytes(t.download) : '--'), kv('总量', t.unlimited ? '不限量' : fmtBytes(t.total)), kv('日均可用', daily == null ? '--' : fmtBytes(daily))] },
             T(subLine(s) + (s.today != null ? ` · 今日 ${fmtBytes(s.today)}` : ''), 10, C.dim),
           ], { flex: 1, gap: 4 }),
         ],
@@ -797,7 +805,7 @@ function singleLarge(ctx, s) {
       { type: 'image', src: barSvg(p == null ? 1 : p, C.accent, 300, 6), width: 300, height: 6 },
       { type: 'stack', direction: 'row', gap: 8, children: [cell('下载', Number.isFinite(t.download) ? fmtBytes(t.download) : '--'), cell('上传', Number.isFinite(t.upload) ? fmtBytes(t.upload) : '--'), cell('今日已用', s.today == null ? '--' : fmtBytes(s.today))] },
       { type: 'stack', direction: 'row', gap: 8, children: [cell('套餐总量', t.unlimited ? '不限量' : fmtBytes(t.total)), cell('日均可用', daily == null ? '--' : fmtBytes(daily), C.ok), cell('节点', s.nodeCount > 0 ? `${s.nodeCount} 个` : '--')] },
-      { type: 'stack', direction: 'row', gap: 8, children: [s.mergeUD !== false ? cell('上下行合计', combinedUsed(t) == null ? '--' : fmtBytes(combinedUsed(t)), C.accent) : cell('↑ 上传 / ↓ 下载', `${Number.isFinite(t.upload) ? fmtBytes(t.upload) : '--'} / ${Number.isFinite(t.download) ? fmtBytes(t.download) : '--'}`, C.accent), cell('套餐到期', fmtDate(t.expireAt)), cell('流量重置', r ? (r.days === 0 ? '今日' : `${r.days} 天后`) : '--', C.accent)] },
+      { type: 'stack', direction: 'row', gap: 8, children: [s.mergeUD !== false ? cell('双向流量', combinedUsed(t) == null ? '--' : fmtBytes(combinedUsed(t)), C.accent) : cell('下行用量', Number.isFinite(t.download) ? fmtBytes(t.download) : '--', C.accent), cell('套餐到期', fmtDate(t.expireAt)), cell('流量重置', r ? (r.days === 0 ? '今日' : `${r.days} 天后`) : '--', C.accent)] },
       { type: 'spacer' },
     ],
   };
