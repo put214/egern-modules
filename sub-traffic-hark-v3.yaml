@@ -17,6 +17,10 @@ env_schema:
     name: 订阅1 套餐总量 (GB)
     description: 订阅只返回剩余流量时用来估算总量，留空默认 100
     default_value: ''
+  SUB1_MERGE_UD:
+    name: 订阅1 上传下载合并流量
+    description: 填 1 或留空=合并显示上下行合计，填 0=上传、下载分开显示
+    default_value: '1'
   SUB2_URL:
     name: 订阅2 链接
     description: 第 2 个订阅地址（可选）
@@ -33,6 +37,10 @@ env_schema:
     name: 订阅2 套餐总量 (GB)
     description: 订阅只返回剩余流量时用来估算总量，留空默认 100
     default_value: ''
+  SUB2_MERGE_UD:
+    name: 订阅2 上传下载合并流量
+    description: 填 1 或留空=合并显示上下行合计，填 0=上传、下载分开显示
+    default_value: '1'
   SUB3_URL:
     name: 订阅3 链接
     description: 第 3 个订阅地址（可选）
@@ -49,6 +57,10 @@ env_schema:
     name: 订阅3 套餐总量 (GB)
     description: 订阅只返回剩余流量时用来估算总量，留空默认 100
     default_value: ''
+  SUB3_MERGE_UD:
+    name: 订阅3 上传下载合并流量
+    description: 填 1 或留空=合并显示上下行合计，填 0=上传、下载分开显示
+    default_value: '1'
   SUB4_URL:
     name: 订阅4 链接
     description: 第 4 个订阅地址（可选）
@@ -65,6 +77,10 @@ env_schema:
     name: 订阅4 套餐总量 (GB)
     description: 订阅只返回剩余流量时用来估算总量，留空默认 100
     default_value: ''
+  SUB4_MERGE_UD:
+    name: 订阅4 上传下载合并流量
+    description: 填 1 或留空=合并显示上下行合计，填 0=上传、下载分开显示
+    default_value: '1'
   WIDGET_TITLE:
     name: 组件标题
     description: 多个订阅时显示的标题，默认「订阅流量」

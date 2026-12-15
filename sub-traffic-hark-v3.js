@@ -281,6 +281,8 @@ async function fetchSubscription(ctx, url, customUA) {
 
 const MAX_SUBS = 4;
 
+function parseMerge(v) { const t = String(v == null ? '' : v).trim().toLowerCase(); if (!t) return true; return !['0','false','no','off','否','不合并','分开'].includes(t); }
+
 function splitList(v) {
   return String(v || '').split(/\s*[|\n]\s*/).map(s => s.trim()).filter(Boolean);
 }
@@ -297,6 +299,7 @@ function readSubs(ctx) {
       name: String(env[`SUB${i}_NAME`] || '').trim() || `订阅 ${i}`,
       planGB: String(env[`SUB${i}_TOTAL_GB`] || '').trim(),
       resetDay: String(env[`SUB${i}_RESET_DAY`] || '').trim(),
+      mergeUD: parseMerge(env[`SUB${i}_MERGE_UD`]),
     });
   }
   // 方式二（兼容原版）：SUBSCRIPTION_URL 里用 | 或换行分隔多个地址，名称/重置日同样用 | 对应
@@ -304,6 +307,7 @@ function readSubs(ctx) {
   const names = splitList(env.SUBSCRIPTION_NAME);
   const resets = splitList(env.RESET_DAY);
   const totals = splitList(env.PLAN_TOTAL_GB);
+  const merges = splitList(env.MERGE_UD);
   urls.forEach((url, i) => {
     if (subs.some(s => s.url === url)) return;
     subs.push({
@@ -311,6 +315,7 @@ function readSubs(ctx) {
       name: names[i] || (urls.length === 1 && names[0]) || `订阅 ${subs.length + 1}`,
       planGB: totals[i] || totals[0] || '',
       resetDay: resets[i] || (urls.length === 1 ? resets[0] : '') || '',
+      mergeUD: parseMerge(merges[i] != null ? merges[i] : (urls.length === 1 ? merges[0] : '')),
     });
   });
   return subs.slice(0, MAX_SUBS);
@@ -422,6 +427,8 @@ function nextReset(resetDayStr) {
 
 function combinedUsed(t) { return t && Number.isFinite(t.used) ? t.used : null; }
 function sumCombined(list) { return list.reduce((a, s) => a + (s.traffic && Number.isFinite(s.traffic.used) ? s.traffic.used : 0), 0); }
+function udText(s) { const t = s.traffic; if (!t) return '上下行合计 --'; if (s.mergeUD !== false) return `上下行合计 ${combinedUsed(t) == null ? '--' : fmtBytes(combinedUsed(t))}`; return `↑ ${Number.isFinite(t.upload) ? fmtBytes(t.upload) : '--'} ↓ ${Number.isFinite(t.download) ? fmtBytes(t.download) : '--'}`; }
+function sumUdText(list) { if (list.every(s => s.mergeUD !== false)) return `上下行合计 ${fmtBytes(sumCombined(list))}`; const up = list.reduce((a, s) => a + (s.traffic && Number.isFinite(s.traffic.upload) ? s.traffic.upload : 0), 0); const dn = list.reduce((a, s) => a + (s.traffic && Number.isFinite(s.traffic.download) ? s.traffic.download : 0), 0); return `↑ ${fmtBytes(up)} ↓ ${fmtBytes(dn)}`; }
 
 function pctLeft(t) {
   if (!t || t.unlimited || !Number.isFinite(t.total) || t.total <= 0) return null;
@@ -737,7 +744,7 @@ function singleSmall(ctx, s) {
       },
       { type: 'spacer' },
       T(subLine(s), 10, C.dim),
-      T(`上下行合计 ${combinedUsed(t) == null ? '--' : fmtBytes(combinedUsed(t))}` + (s.today != null ? ` · 今日 ${fmtBytes(s.today)}` : ''), 10, C.dim),
+      T(udText(s) + (s.today != null ? ` · 今日 ${fmtBytes(s.today)}` : ''), 10, C.dim),
     ],
   };
 }
@@ -764,7 +771,7 @@ function singleMedium(ctx, s) {
           glass([
             T('剩余流量', 10, C.dim, 'medium'),
             bigRemain(t, 26),
-            { type: 'stack', direction: 'row', gap: 8, children: [kv('上下行合计', fmtBytes(t.used)), kv('总量', t.unlimited ? '不限量' : fmtBytes(t.total)), kv('日均可用', daily == null ? '--' : fmtBytes(daily))] },
+            { type: 'stack', direction: 'row', gap: 8, children: [s.mergeUD !== false ? kv('上下行合计', fmtBytes(t.used)) : kv('↑ 上传 / ↓ 下载', `${Number.isFinite(t.upload) ? fmtBytes(t.upload) : '--'} / ${Number.isFinite(t.download) ? fmtBytes(t.download) : '--'}`), kv('总量', t.unlimited ? '不限量' : fmtBytes(t.total)), kv('日均可用', daily == null ? '--' : fmtBytes(daily))] },
             T(subLine(s) + (s.today != null ? ` · 今日 ${fmtBytes(s.today)}` : ''), 10, C.dim),
           ], { flex: 1, gap: 4 }),
         ],
@@ -794,7 +801,7 @@ function singleLarge(ctx, s) {
       { type: 'image', src: barSvg(p == null ? 1 : p, C.accent, 300, 6), width: 300, height: 6 },
       { type: 'stack', direction: 'row', gap: 8, children: [cell('下载', Number.isFinite(t.download) ? fmtBytes(t.download) : '--'), cell('上传', Number.isFinite(t.upload) ? fmtBytes(t.upload) : '--'), cell('今日已用', s.today == null ? '--' : fmtBytes(s.today))] },
       { type: 'stack', direction: 'row', gap: 8, children: [cell('套餐总量', t.unlimited ? '不限量' : fmtBytes(t.total)), cell('日均可用', daily == null ? '--' : fmtBytes(daily), C.ok), cell('节点', s.nodeCount > 0 ? `${s.nodeCount} 个` : '--')] },
-      { type: 'stack', direction: 'row', gap: 8, children: [cell('上下行合计', combinedUsed(t) == null ? '--' : fmtBytes(combinedUsed(t)), C.accent), cell('套餐到期', fmtDate(t.expireAt)), cell('流量重置', r ? (r.days === 0 ? '今日' : `${r.days} 天后`) : '--', C.accent)] },
+      { type: 'stack', direction: 'row', gap: 8, children: [s.mergeUD !== false ? cell('上下行合计', combinedUsed(t) == null ? '--' : fmtBytes(combinedUsed(t)), C.accent) : cell('↑ 上传 / ↓ 下载', `${Number.isFinite(t.upload) ? fmtBytes(t.upload) : '--'} / ${Number.isFinite(t.download) ? fmtBytes(t.download) : '--'}`, C.accent), cell('套餐到期', fmtDate(t.expireAt)), cell('流量重置', r ? (r.days === 0 ? '今日' : `${r.days} 天后`) : '--', C.accent)] },
       { type: 'spacer' },
     ],
   };
@@ -816,7 +823,7 @@ function multiSmall(ctx, list) {
       { type: 'spacer' },
       ...shown.map((s, i) => subRow(s, i, 126, { valueSize: 12, barH: 3 })),
       { type: 'spacer' },
-      T(`上下行合计 ${fmtBytes(sumCombined(shown))} · 今日 ${fmtBytes(sumToday)}`, 10, C.accent, 'semibold'),
+      T(`${sumUdText(shown)} · 今日 ${fmtBytes(sumToday)}`, 10, C.accent, 'semibold'),
     ],
   };
 }
@@ -870,7 +877,7 @@ function detailCard(s, i, o = {}) {
         t9(`今日 ${s.today == null ? '--' : fmtBytes(s.today)}`, C.text, 'semibold'),
       ],
     },
-    t9(`上下行合计 ${combinedUsed(t) == null ? '--' : fmtBytes(combinedUsed(t))}`, C.accent, 'semibold'),
+    t9(udText(s), C.accent, 'semibold'),
     t9(`日均可用 ${daily == null ? '--' : fmtBytes(daily)}`),
     t9(fc.text, fc.color, 'semibold'),
     t9(`${e == null ? '长期有效' : `到期 ${Math.max(0, e)} 天`} · ${r ? (r.days === 0 ? '今日重置' : `重置 ${r.days} 天`) : '不重置'}`),
@@ -912,7 +919,7 @@ function compactCard(s, i) {
         t8(`今日 ${s.today == null ? '--' : fmtBytes(s.today)}`, C.text, 'semibold'),
       ],
     },
-    t8(`上下行合计 ${combinedUsed(t) == null ? '--' : fmtBytes(combinedUsed(t))}`, C.accent, 'semibold'),
+    t8(udText(s), C.accent, 'semibold'),
     t8(fc.text, fc.color, 'semibold'),
     t8(`${e == null ? '长期' : `到期${Math.max(0, e)}天`}${r ? (r.days === 0 ? '·今日重置' : `·重置${r.days}天`) : ''}`),
   ], CARD);
@@ -962,7 +969,7 @@ function sumCard(shown, sumRemain, sumToday, o) {
         },
       ],
     },
-    T(`上下行合计 ${fmtBytes(sumCombined(shown))}`, 10, C.accent, 'semibold', { minScale: 1 }),
+    T(sumUdText(shown), 10, C.accent, 'semibold', { minScale: 1 }),
     T(`今日已用 ${fmtBytes(sumToday)}`, 10, C.accent, 'semibold', { minScale: 1 }),
     T(nodes ? `共 ${nodes} 节点` : ' ', 10, C.dim, 'medium', { minScale: 1 }),
   ], { flex: 1, height: o.height, gap: 5, padding: o.padding, borderRadius: 16 });
@@ -1006,7 +1013,7 @@ function multiLarge(ctx, list) {
       T(`${shown.length} 个订阅 合计剩余`, 11, C.dim, 'medium'),
       bigRemain({ remaining: sumRemain }, 20),
       { type: 'spacer' },
-      T(`上下行合计 ${fmtBytes(sumCombined(shown))} · 今日 ${fmtBytes(sumToday)}`, 11, C.accent, 'semibold'),
+      T(`${sumUdText(shown)} · 今日 ${fmtBytes(sumToday)}`, 11, C.accent, 'semibold'),
     ],
   }];
   return {
