@@ -551,9 +551,9 @@ async function __radarMain(ctx) {
     } else if (type === "ai" && AI_POLICY) {
       result = AI_POLICY;
     } else {
-      result = await firstWorkingPolicy(
-        servicePolicyCandidates(id, type)
-      );
+      // Surge 版：不做候选策略批量探测（会瞬间打出数百请求触发 Surge 警告），
+      // 留空走 Surge 规则分流，各服务自动命中自己的策略组。
+      result = "";
     }
 
     servicePolicyCache[cacheKey] = result;
@@ -4833,7 +4833,7 @@ const __ctx = {
   http: {
     get(url, opts) {
       opts = opts || {};
-      return new Promise((resolve, reject) => {
+      return __throttle(() => new Promise((resolve, reject) => {
         const o = { url, headers: opts.headers || {}, timeout: Math.max(1, Math.ceil((opts.timeout || 4500) / 1000)) };
         if (opts.policy) o.policy = opts.policy;
         $httpClient.get(o, (error, response, data) => {
@@ -4845,10 +4845,28 @@ const __ctx = {
             json: async () => JSON.parse(data || '{}')
           });
         });
-      });
+      }));
     }
   }
 };
+let __inflight = 0; const __queue = []; let __lastStart = 0;
+function __throttle(fn) {
+  return new Promise((resolve, reject) => {
+    const run = () => {
+      if (__inflight >= 6) { __queue.push(run); return; }
+      const wait = Math.max(0, __lastStart + 60 - Date.now());
+      __lastStart = Date.now() + wait;
+      setTimeout(() => {
+        __inflight++;
+        fn().then(resolve, reject).finally(() => {
+          __inflight--;
+          const next = __queue.shift(); if (next) next();
+        });
+      }, wait);
+    };
+    run();
+  });
+}
 function __render(node) {
   if (!node || typeof node !== 'object') return '';
   if (node.type === 'text') return String(node.text || '').trim();
