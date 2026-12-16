@@ -1,0 +1,10 @@
+#!name=订阅流量监控（Hark 版·双向流量）
+#!desc=最多同时显示 4 个订阅的剩余流量、双向流量（上传+下载，可按订阅单独开关）、今日已用、近 7 天用量、用完预测与到期时间。SUBx_MERGE_UD 填 1 或留空=双向流量，填 0=只算下行。适配自 Egern 版 sub-traffic-hark-v3。
+#!arguments=SUB1_URL,SUB1_NAME,SUB1_RESET_DAY,SUB1_TOTAL_GB,SUB1_MERGE_UD:1,SUB2_URL,SUB2_NAME,SUB2_RESET_DAY,SUB2_TOTAL_GB,SUB2_MERGE_UD:1,SUB3_URL,SUB3_NAME,SUB3_RESET_DAY,SUB3_TOTAL_GB,SUB3_MERGE_UD:1,SUB4_URL,SUB4_NAME,SUB4_RESET_DAY,SUB4_TOTAL_GB,SUB4_MERGE_UD:1,WIDGET_TITLE
+#!arguments-desc=SUB1_URL 必填，SUB2~SUB4 可选。NAME 显示名称，RESET_DAY 每月重置日（1~31），TOTAL_GB 套餐总量（订阅只返回剩余时估算用），MERGE_UD 双向流量开关：1=上传+下载都算，0=只算下行。
+
+[Script]
+订阅流量监控-Hark = type=generic, timeout=30, script-path=https://raw.githubusercontent.com/put214/egern-modules/main/sub-traffic-hark-surge.js?v=20261216-1, argument={"SUB1_URL":"{{{SUB1_URL}}}","SUB1_NAME":"{{{SUB1_NAME}}}","SUB1_RESET_DAY":"{{{SUB1_RESET_DAY}}}","SUB1_TOTAL_GB":"{{{SUB1_TOTAL_GB}}}","SUB1_MERGE_UD":"{{{SUB1_MERGE_UD}}}","SUB2_URL":"{{{SUB2_URL}}}","SUB2_NAME":"{{{SUB2_NAME}}}","SUB2_RESET_DAY":"{{{SUB2_RESET_DAY}}}","SUB2_TOTAL_GB":"{{{SUB2_TOTAL_GB}}}","SUB2_MERGE_UD":"{{{SUB2_MERGE_UD}}}","SUB3_URL":"{{{SUB3_URL}}}","SUB3_NAME":"{{{SUB3_NAME}}}","SUB3_RESET_DAY":"{{{SUB3_RESET_DAY}}}","SUB3_TOTAL_GB":"{{{SUB3_TOTAL_GB}}}","SUB3_MERGE_UD":"{{{SUB3_MERGE_UD}}}","SUB4_URL":"{{{SUB4_URL}}}","SUB4_NAME":"{{{SUB4_NAME}}}","SUB4_RESET_DAY":"{{{SUB4_RESET_DAY}}}","SUB4_TOTAL_GB":"{{{SUB4_TOTAL_GB}}}","SUB4_MERGE_UD":"{{{SUB4_MERGE_UD}}}","WIDGET_TITLE":"{{{WIDGET_TITLE}}}"}
+
+[Panel]
+订阅流量 = script-name=订阅流量监控-Hark, title="订阅流量", content="加载中…", update-interval=7200
