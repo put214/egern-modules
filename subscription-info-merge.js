@@ -52,10 +52,12 @@ function fetchInfo(url, resetDay, mergeUD) {
       const total = data.total || 0;
       const percent = total > 0 ? Math.round((used / total) * 100) : 0;
 
+      // 统一显示格式：剩余 / 已用｜总量 / 剩余天数，数据源不同也尽量对齐
+      const GB = 1024 * 1024 * 1024;
       const lines = [];
       if (total > 0) {
-        lines.push(`已用：${percent}%（${merge ? "双向" : "下行"}）`);
-        lines.push(`流量：${(used / 1024 / 1024 / 1024).toFixed(2)} GB｜${(total / 1024 / 1024 / 1024).toFixed(2)} GB`);
+        lines.push(`剩余：${((total - used) / GB).toFixed(2)} GB（${merge ? "双向" : "下行"}）`);
+        lines.push(`已用：${(used / GB).toFixed(2)} GB｜总量 ${(total / GB).toFixed(2)} GB（${percent}%）`);
       } else {
         // 转换链接不带 subscription-userinfo 头时，从节点名/信息节点里解析剩余流量
         const text = body || "";
@@ -65,7 +67,7 @@ function fetchInfo(url, resetDay, mergeUD) {
           lines.push(`剩余：${parseFloat(m[1]).toFixed(2)} GB（${merge ? "双向" : "下行"}）`);
           if (d) lines.push(`剩余天数：${d[1]} 天`);
         } else {
-          lines.push("流量：订阅未提供流量信息");
+          lines.push("剩余：订阅未提供流量信息");
         }
       }
 
