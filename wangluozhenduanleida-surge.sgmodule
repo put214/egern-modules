@@ -1,0 +1,10 @@
+#!name=网络诊断雷达
+#!desc=实时诊断网络状态：当前代理出口、延迟与协议，本地网络与 DNS，流媒体解锁与 AI 解锁检测，IP 纯净评分与风险等级。适配自 Egern 版（原作者 lylywayr，Egern 适配 ErrBin），界面为 Surge 文字信息面板。
+#!arguments=POLICY,LMT,AI,XY,YS
+#!arguments-desc=POLICY 统一策略（最高优先级，留空用默认规则）；LMT 流媒体策略、AI 策略（POLICY 为空时生效，留空自动匹配）；XY 强制协议如 VLESS/Trojan/HY2/AnyTLS（留空自动识别）；YS 填 1 隐藏 IP，留空不隐藏。
+
+[Script]
+网络诊断雷达 = type=generic, timeout=60, script-path=https://raw.githubusercontent.com/put214/egern-modules/main/wangluozhenduanleida-surge.js?v=20261216-1, argument={"POLICY":"{{{POLICY}}}","LMT":"{{{LMT}}}","AI":"{{{AI}}}","XY":"{{{XY}}}","YS":"{{{YS}}}"}
+
+[Panel]
+网络诊断雷达 = script-name=网络诊断雷达, title="网络诊断雷达", content="诊断中…", update-interval=900
