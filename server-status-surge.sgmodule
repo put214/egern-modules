@@ -8,4 +8,4 @@
 服务器状态 = script-name=服务器状态, title="服务器状态", content="检测中…", update-interval=600
 
 [Script]
-服务器状态 = type=generic, timeout=30, script-path=https://raw.githubusercontent.com/put214/egern-modules/main/server-status-surge.js?v=20261216-1, argument=name1={{{name1}}}&policy1={{{policy1}}}&sub1={{{sub1}}}&name2={{{name2}}}&policy2={{{policy2}}}&sub2={{{sub2}}}
+服务器状态 = type=generic, timeout=30, script-path=https://raw.githubusercontent.com/put214/egern-modules/main/server-status-surge.js, argument=name1={{{name1}}}&policy1={{{policy1}}}&sub1={{{sub1}}}&name2={{{name2}}}&policy2={{{policy2}}}&sub2={{{sub2}}}
