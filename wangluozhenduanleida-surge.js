@@ -15,15 +15,12 @@
  * - XY：手动指定协议，例如 VLESS / Trojan / HY2 / AnyTLS
  * - XY 未设置：继续按原逻辑从 Egern 上下文 / 节点元数据 / 节点名尝试识别
  *
- * 策略优先级：
- * POLICY ＞ LMT / AI ＞ 单服务内置候选策略名匹配 ＞ 不指定 policy
+ * 策略优先级（Surge 版）：
+ * POLICY ＞ LMT / AI ＞ 不指定 policy（走 Surge 规则分流）
  *
- * 单服务匹配逻辑：
- * - POLICY 为空，LMT/AI 也为空时，每个服务单独使用自己的候选策略名表
- * - 每个服务在本轮刷新中只匹配一次
- * - 匹配成功后缓存本轮结果
- * - 匹配不到时该服务不传 policy，走 Widget 默认请求方式
- * - 服务小国旗来自该服务实际使用策略的出口地区，不再复用顶部当前代理出口
+ * Surge 版不做候选策略批量探测（会瞬间打出数百请求触发 Surge 警告）：
+ * - POLICY/LMT/AI 为空时不传 policy，各服务请求自动命中 Surge 里各自的策略组
+ * - 全部请求经限流：最多 6 个同时进行，启动间隔至少 60ms
  */
 
 async function __radarMain(ctx) {
@@ -4854,10 +4851,11 @@ function __throttle(fn) {
   return new Promise((resolve, reject) => {
     const run = () => {
       if (__inflight >= 6) { __queue.push(run); return; }
+      // 先占名额再等间隔，否则同一批请求会绕过并发上限
+      __inflight++;
       const wait = Math.max(0, __lastStart + 60 - Date.now());
       __lastStart = Date.now() + wait;
       setTimeout(() => {
-        __inflight++;
         fn().then(resolve, reject).finally(() => {
           __inflight--;
           const next = __queue.shift(); if (next) next();
