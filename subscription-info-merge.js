@@ -31,7 +31,7 @@ function getResetInfo(resetDay) {
 
 function fetchInfo(url, resetDay, mergeUD) {
   return new Promise(resolve => {
-    $httpClient.get({ url, headers: { "User-Agent": "Quantumult%20X/1.5.2" } }, (err, resp) => {
+    $httpClient.get({ url, headers: { "User-Agent": "Quantumult%20X/1.5.2" } }, (err, resp, body) => {
       if (err || !resp || resp.status !== 200) {
         resolve(`订阅请求失败，状态码：${resp ? resp.status : "请求错误"}`);
         return;
@@ -52,10 +52,22 @@ function fetchInfo(url, resetDay, mergeUD) {
       const total = data.total || 0;
       const percent = total > 0 ? Math.round((used / total) * 100) : 0;
 
-      const lines = [
-        `已用：${percent}%（${merge ? "双向" : "下行"}）`,
-        `流量：${(used / 1024 / 1024 / 1024).toFixed(2)} GB｜${(total / 1024 / 1024 / 1024).toFixed(2)} GB`
-      ];
+      const lines = [];
+      if (total > 0) {
+        lines.push(`已用：${percent}%（${merge ? "双向" : "下行"}）`);
+        lines.push(`流量：${(used / 1024 / 1024 / 1024).toFixed(2)} GB｜${(total / 1024 / 1024 / 1024).toFixed(2)} GB`);
+      } else {
+        // 转换链接不带 subscription-userinfo 头时，从节点名/信息节点里解析剩余流量
+        const text = body || "";
+        const m = text.match(/剩余流量[:：]\s*([\d.]+)\s*GB/) || text.match(/📊\s*([\d.]+)\s*GB/);
+        const d = text.match(/⏳\s*(\d+)\s*D/);
+        if (m) {
+          lines.push(`剩余：${parseFloat(m[1]).toFixed(2)} GB（${merge ? "双向" : "下行"}）`);
+          if (d) lines.push(`剩余天数：${d[1]} 天`);
+        } else {
+          lines.push("流量：订阅未提供流量信息");
+        }
+      }
 
       if (data.expire) {
         const d = new Date(data.expire * 1000);
