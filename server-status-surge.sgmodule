@@ -1,0 +1,11 @@
+#!name=服务器状态
+#!desc=PPF 洛杉矶 / Evoxt 马来西亚状态面板：经策略组实测延迟与出口 IP，可选填订阅链接看流量余量。由服务器状态看板空间转换。
+#!category=面板
+#!arguments=name1:服务器1名称,policy1:服务器1策略组,sub1:服务器1订阅链接(可选),name2:服务器2名称,policy2:服务器2策略组,sub2:服务器2订阅链接(可选)
+#!arguments-desc=策略组填 Surge 里对应的组名（默认 PPF / Evoxt）；订阅链接填了才显示流量余量，不填只看状态和出口。
+
+[Panel]
+服务器状态 = script-name=服务器状态, title="服务器状态", content="检测中…", update-interval=600
+
+[Script]
+服务器状态 = type=generic, timeout=30, script-path=https://raw.githubusercontent.com/put214/egern-modules/main/server-status-surge.js?v=20261216-1, argument=name1={{{name1}}}&policy1={{{policy1}}}&sub1={{{sub1}}}&name2={{{name2}}}&policy2={{{policy2}}}&sub2={{{sub2}}}
