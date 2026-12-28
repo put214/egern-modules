@@ -1,0 +1,6 @@
+#!name=AWAvenue 广告拦截
+#!desc=AWAvenue Ads Rule 转 Surge DOMAIN-SET，991 条广告域名 REJECT
+#!author=TG-Twilight / put214
+
+[Rule]
+DOMAIN-SET,https://raw.githubusercontent.com/put214/egern-modules/main/AWAvenue-Ads-Surge.list,REJECT
